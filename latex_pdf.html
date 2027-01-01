@@ -320,6 +320,12 @@
     </div>
 
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <!-- XeLaTeX real compile toggle -->
+      <label class="inline-flex items-center gap-2 text-xs text-slate-300 bg-slate-800/80 hover:bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 cursor-pointer transition" title="使用本機 XeLaTeX 編譯真實 PDF（需執行 server.py）">
+        <input id="xelatexToggle" type="checkbox" class="accent-amber-400 rounded cursor-pointer" />
+        <span>XeLaTeX 編譯</span>
+      </label>
+
       <!-- Auto update toggle -->
       <label class="hidden lg:inline-flex items-center gap-2 text-xs text-slate-300 bg-slate-800/80 hover:bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 cursor-pointer transition">
         <input id="autoUpdateToggle" type="checkbox" class="accent-sky-400 rounded cursor-pointer" />
@@ -1029,7 +1035,50 @@ Batch Compiler & 不支援 & 310 \\\\
       // ==========================================
       // 7. Render PDF Preview Pages
       // ==========================================
+      const xelatexToggle = document.getElementById('xelatexToggle');
+      let lastCompiledPdfBlobUrl = null;
+
+      async function compileWithXeLaTeX(source) {
+        try {
+          pageCountBadge.textContent = 'XeLaTeX 編譯中...';
+          const res = await fetch('/api/compile', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ latex: source }),
+          });
+          const data = await res.json();
+          if (!data.ok) {
+            pdfPagesContainer.innerHTML = `<div class="w-full max-w-3xl bg-rose-950/70 border border-rose-500/40 text-rose-200 rounded-lg p-4 text-xs font-mono whitespace-pre-wrap overflow-auto max-h-[75vh]"><div class="font-bold text-rose-300 mb-2">XeLaTeX 編譯失敗：${escapeHtml(data.error || '')}</div>${escapeHtml(data.log || '')}</div>`;
+            pageCountBadge.textContent = '編譯失敗';
+            showToast('XeLaTeX 編譯失敗，請檢查語法', 'error');
+            return;
+          }
+
+          const byteChars = atob(data.pdfBase64);
+          const byteNums = new Array(byteChars.length);
+          for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
+          const blob = new Blob([new Uint8Array(byteNums)], { type: 'application/pdf' });
+          if (lastCompiledPdfBlobUrl) URL.revokeObjectURL(lastCompiledPdfBlobUrl);
+          lastCompiledPdfBlobUrl = URL.createObjectURL(blob);
+
+          pdfPagesContainer.innerHTML = `<iframe src="${lastCompiledPdfBlobUrl}" class="w-full h-[82vh] rounded-md border border-slate-700 bg-white shadow-xl" title="XeLaTeX PDF Preview"></iframe>`;
+          pageCountBadge.textContent = 'XeLaTeX PDF';
+          lastRenderedLatex = source;
+          setSyncBadge(true);
+          const now = new Date();
+          lastUpdatedLabel.textContent = `已編譯於 ${now.toLocaleTimeString('zh-HK', { hour12: false })}`;
+          showToast('XeLaTeX 編譯完成', 'success');
+        } catch (err) {
+          showToast('無法連線至本機 server.py（請確認已啟動 python3 server.py）', 'error');
+          pageCountBadge.textContent = '未連線';
+        }
+      }
+
       function renderPdfPreview(source) {
+        if (xelatexToggle && xelatexToggle.checked) {
+          compileWithXeLaTeX(source);
+          return;
+        }
         try {
           qblockCounter = 0;
           const doc = parseLatexDocument(source);
@@ -1425,6 +1474,15 @@ Batch Compiler & 不支援 & 310 \\\\
       // 11. Download PDF (jsPDF + html2canvas)
       // ==========================================
       downloadPdfBtn.addEventListener('click', async () => {
+        if (xelatexToggle && xelatexToggle.checked && lastCompiledPdfBlobUrl) {
+          const a = document.createElement('a');
+          a.href = lastCompiledPdfBlobUrl;
+          const baseName = currentFileName.replace(/\.(tex|txt|ltx)$/i, '') || 'document';
+          a.download = `${baseName}.pdf`;
+          a.click();
+          showToast(`已下載 ${baseName}.pdf`, 'success');
+          return;
+        }
         const pageEl = pdfPagesContainer.querySelector('.pdf-page');
         if (!pageEl) return;
 
