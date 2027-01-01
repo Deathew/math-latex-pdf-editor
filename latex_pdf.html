@@ -952,7 +952,8 @@ Batch Compiler & 不支援 & 310 \\\\
             cur = grp.nextIdx;
           }
           if (args.length === 4) {
-            out = out.slice(0, idx) + args[2] + out.slice(cur);
+            const header = `@@QHEADER_${args[0]}_${args[1]}@@`;
+            out = out.slice(0, idx) + header + args[2] + out.slice(cur);
           } else {
             break;
           }
@@ -973,6 +974,12 @@ Batch Compiler & 不支援 & 310 \\\\
         });
 
         let html = escapeHtml(working);
+        html = html.replace(/@@QHEADER_([^_]*)_\\stars\{(\d+)\}@@/g, (_, id, n) => {
+          const stars = Math.min(5, Math.max(0, Number(n)));
+          const starHtml = '<span style="color:#d97706;">★</span>'.repeat(stars) + '<span style="color:#cbd5e1;">★</span>'.repeat(5 - stars);
+          return `<div class="mb-1 flex items-center gap-2 text-xs font-mono"><span class="font-bold text-teal-700">[${id}]</span><span class="tracking-wider text-sm">${starHtml}</span></div>`;
+        });
+        html = html.replace(/@@QHEADER_([^_]*)_([^@]*)@@/g, (_, id) => `<div class="mb-1 text-xs font-mono font-bold text-teal-700">[${id}]</div>`);
         html = html.replace(/\\origq\{[^}]*\}/g, '');
         html = html.replace(/\\stars\{[^}]*\}/g, '');
         html = html.replace(/\\(normalfont|normalsize)\b\s*/g, '');
