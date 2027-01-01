@@ -177,7 +177,8 @@
       column-fill: auto;
       height: 186mm;
     }
-    .pdf-columns-2 .tex-node {
+    .pdf-columns-2 .tex-node:not(ol):not(ul),
+    .pdf-columns-2 li {
       break-inside: avoid;
     }
     .katex {
@@ -921,16 +922,68 @@ Batch Compiler & 不支援 & 310 \\\\
       // ==========================================
       // 6. Inline LaTeX & KaTeX Renderer
       // ==========================================
+      function readBalancedGroup(str, startIdx) {
+        if (str[startIdx] !== '{') return null;
+        let depth = 0;
+        for (let i = startIdx; i < str.length; i++) {
+          if (str[i] === '{') depth++;
+          else if (str[i] === '}') {
+            depth--;
+            if (depth === 0) {
+              return { content: str.slice(startIdx + 1, i), nextIdx: i + 1 };
+            }
+          }
+        }
+        return null;
+      }
+
+      function expandCustomMacros(text) {
+        let out = text;
+        let safety = 0;
+        while (out.includes('\\qblock{') && safety++ < 50) {
+          const idx = out.indexOf('\\qblock{');
+          let cur = idx + '\\qblock'.length;
+          const args = [];
+          for (let a = 0; a < 4; a++) {
+            while (cur < out.length && /\s/.test(out[cur])) cur++;
+            const grp = readBalancedGroup(out, cur);
+            if (!grp) break;
+            args.push(grp.content);
+            cur = grp.nextIdx;
+          }
+          if (args.length === 4) {
+            out = out.slice(0, idx) + args[2] + out.slice(cur);
+          } else {
+            break;
+          }
+        }
+        return out;
+      }
+
       function renderInlineLatex(text) {
+        // Expand custom question-bank macros first
+        let expanded = expandCustomMacros(text);
+
         // Protect inline math $...$ first
         const mathTokens = [];
-        let working = text.replace(/\$([^$]+)\$/g, (_, formula) => {
+        let working = expanded.replace(/\$([^$]+)\$/g, (_, formula) => {
           const id = `@@MATH_${mathTokens.length}@@`;
           mathTokens.push(formula);
           return id;
         });
 
         let html = escapeHtml(working);
+        html = html.replace(/\\origq\{[^}]*\}/g, '');
+        html = html.replace(/\\stars\{[^}]*\}/g, '');
+        html = html.replace(/\\(normalfont|normalsize)\b\s*/g, '');
+        html = html.replace(/\\par\b\s*/g, '<br>');
+        html = html.replace(/\\vspace\{[^}]*\}/g, '');
+        html = html.replace(/\\writelines\{(\d+)\}/g, (_, n) => {
+          const count = Math.min(30, Math.max(1, Number(n)));
+          return '<div class="mt-1 space-y-3">' + '<div style="border-bottom:1px solid #cbd5e1;height:1.4em;width:100%;"></div>'.repeat(count) + '</div>';
+        });
+        html = html.replace(/\\hfill\s*\{([^}]*)\}/g, '<span class="float-right text-slate-600">$1</span>');
+        html = html.replace(/\\hfill\s*([^\n<]*)/g, '<span class="float-right text-slate-600">$1</span>');
         html = html.replace(/\\textbf\{([^}]*)\}/g, '<strong>$1</strong>');
         html = html.replace(/\\textit\{([^}]*)\}/g, '<em>$1</em>');
         html = html.replace(/\\texttt\{([^}]*)\}/g, '<code class="px-1 py-0.5 rounded bg-slate-100 text-slate-800 text-[0.88em] font-mono">$1</code>');
@@ -1283,23 +1336,28 @@ Batch Compiler & 不支援 & 310 \\\\
 \\textbf{M2 Set 8 Matrix + Revision}
 \\hrule
 
-Q1. Let $A = \\begin{pmatrix} -1 & 1 & 0 \\\\ -4 & 3 & 0 \\\\ 1 & 0 & 2 \\end{pmatrix}$, and $I$ be the $3 \\times 3$ identity matrix.
-(a) Find $A^3 - 4A^2 + 5A$.
-(b) Show that $A^5 + 5A^3 = 2A^2(I + 2A^2)$.
+\\begin{enumerate}
+\\item Let $A = \\begin{pmatrix} -1 & 1 & 0 \\\\ -4 & 3 & 0 \\\\ 1 & 0 & 2 \\end{pmatrix}$, and $I$ be the $3 \\times 3$ identity matrix.
+\\\\(a) Find $A^3 - 4A^2 + 5A$.
+\\\\(b) Show that $A^5 + 5A^3 = 2A^2(I + 2A^2)$.
 
-Q2(a). Factorize $\\begin{vmatrix} a & bc & b+c \\\\ b & ca & c+a \\\\ c & ab & a+b \\end{vmatrix}$.
 
-Q2(b). If $\\cos^2 x + \\cos x - 1 \\neq 0$, solve the equation $\\begin{vmatrix} \\cos^2 x & -\\cos x & \\cos x - 1 \\\\ \\cos x & -\\cos^2 x & \\cos^2 x - 1 \\\\ -1 & \\cos^3 x & \\cos^2 x + \\cos x \\end{vmatrix} = 0$.
+\\item (a). Factorize $\\begin{vmatrix} a & bc & b+c \\\\ b & ca & c+a \\\\ c & ab & a+b \\end{vmatrix}$.
+\\\\(b). If $\\cos^2 x + \\cos x - 1 \\neq 0$, solve the equation 
+\\\\$\\begin{vmatrix} \\cos^2 x & -\\cos x & \\cos x - 1 \\\\ \\cos x & -\\cos^2 x & \\cos^2 x - 1 \\\\ -1 & \\cos^3 x & \\cos^2 x + \\cos x \\end{vmatrix} = 0$.
 
-Q3. Using mathematical induction, prove that $\\displaystyle \\sum_{k=1}^{n} \\frac{1}{k(k+1)} = \\frac{n}{n+1}$ for all positive integers $n$.
+\\item Using mathematical induction, prove that $\\displaystyle \\sum_{k=1}^{n} \\frac{1}{k(k+1)} = \\frac{n}{n+1}$ for all positive integers $n$.
 
-Q4. Let $a$ be a constant. If the coefficient of $x$ in the expansion of $(1-2x)^4 \\left(x + \\frac{a}{x}\\right)^2$ is $2$, find $a$ and the coefficient of $x^2$ in the expansion.
+\\item Let $a$ be a constant. If the coefficient of $x$ in the expansion of $(1-2x)^4 \\left(x + \\frac{a}{x}\\right)^2$ is $2$, find $a$ and the coefficient of $x^2$ in the expansion.
 
-Q5. Find $\\frac{d}{d\\theta} \\tan 4\\theta$ from first principles.
+\\item Find $\\frac{d}{d\\theta} \\tan 4\\theta$ from first principles.
 
-Q6. Let $0 \\leq x < \\frac{\\pi}{4}$. Prove that $\\frac{1}{10 + \\cos 2x - 8\\cos^2 x} = \\frac{\\sec^2 x}{9\\sec^2 x - 6}$.
+\\item Let $0 \\leq x < \\frac{\\pi}{4}$. Prove that $\\frac{1}{10 + \\cos 2x - 8\\cos^2 x} = \\frac{\\sec^2 x}{9\\sec^2 x - 6}$.
 
-Q7. Using $\\tan^{-1} 3 - \\tan^{-1} 2 = \\tan^{-1} \\frac{1}{7}$, evaluate $\\displaystyle \\int_0^1 \\frac{1}{x^2 + 4x + 5} \\, dx$.
+
+\\item Using $\\tan^{-1} 3 - \\tan^{-1} 2 = \\tan^{-1} \\frac{1}{7}$, evaluate $\\displaystyle \\int_0^1 \\frac{1}{x^2 + 4x + 5} \\, dx$.
+
+\\end{enumerate}
 
 \\end{multicols}`
         },
