@@ -16,6 +16,46 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_PREAMBLE = os.path.join(BASE_DIR, "preamble.tex")
 
 
+def sanitize_latex(latex: str) -> str:
+    """Fix common Word/OLE-to-LaTeX conversion glitches without altering valid math."""
+    # 1. Escape unescaped '_' inside \textit{...} (when not math)
+    def fix_textit(m):
+        inner = m.group(1)
+        if "$" in inner:
+            return m.group(0)
+        return "\\textit{" + re.sub(r"(?<!\\)_", r"\\_", inner) + "}"
+
+    latex = re.sub(r"\\textit\{([^}]*)\}", fix_textit, latex)
+
+    # 2. Escape '%' inside inline math $...$ (e.g. $16 \times 10%$)
+    latex = re.sub(
+        r"(?<!\\)\$([^$\n]*?)(?<!\\)%",
+        lambda m: "$" + re.sub(r"(?<!\\)%", r"\\%", m.group(1)) + "",
+        latex,
+    )
+
+    # 3. Escape obvious currency '$' glitches from Word conversion
+    latex = re.sub(r"\(\$([A-Za-z])\)", r"(\$\1)", latex)
+    latex = re.sub(r"\bis \$([A-Za-z])\.", r"is \$\1.", latex)
+    latex = re.sub(r"(?<!\\)\$(\d+)\s*\\times\s*([A-Za-z])\s*\+\s*\$(\d+)", r"\$\1 $\\times$ \2 + \$\3", latex)
+    latex = re.sub(r"(?<!\\)\$(\d+)\s+and\s*(?<!\\)\$(\d+)", r"\$\1 and \$\2", latex)
+    latex = re.sub(r"(?<!\\)\$(\d+)\s+coins\s+and\s*(?<!\\)\$(\d+)", r"\$\1 coins and \$\2", latex)
+    latex = re.sub(r"(?<=[A-Za-z])\$(\d)", r"\$\1", latex)
+
+    fixed_lines = []
+    for line in latex.splitlines():
+        if "$" in line:
+            def fix_op_dollar(m):
+                before = line[:m.start()]
+                dollar_count = len(re.findall(r"(?<!\\)\$", before))
+                if dollar_count % 2 == 1:
+                    return m.group(1) + "$ \\$" + m.group(2)
+                return m.group(1) + "\\$" + m.group(2)
+            line = re.sub(r"([><=])\$(\d)", fix_op_dollar, line)
+        fixed_lines.append(line)
+    return "\n".join(fixed_lines)
+
+
 class LatexServerHandler(SimpleHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
@@ -37,7 +77,7 @@ class LatexServerHandler(SimpleHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": f"Invalid JSON: {exc}"})
             return
 
-        latex = payload.get("latex", "")
+        latex = sanitize_latex(payload.get("latex", ""))
         if not latex.strip():
             self._send_json(400, {"ok": False, "error": "Empty LaTeX input"})
             return
