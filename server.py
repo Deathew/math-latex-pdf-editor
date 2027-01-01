@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
-PORT = 8765
+PORT = 8766
 XELATEX_BIN = shutil.which("xelatex") or "/Library/TeX/texbin/xelatex"
 
 
