@@ -1180,7 +1180,7 @@ Batch Compiler & 不支援 & 310 \\\\
         // Paragraph with sentence-level hover traceback
         const p = document.createElement('p');
         p.className = 'tex-node my-3 leading-relaxed text-[15px] text-slate-800';
-        const sentences = splitIntoSentences(node.text);
+        const sentences = splitIntoSentences(expandCustomMacros(node.text));
         sentences.forEach((sentence, idx) => {
           const span = document.createElement('span');
           span.className = 'tex-sentence';
