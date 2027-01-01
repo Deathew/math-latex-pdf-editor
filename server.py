@@ -4,6 +4,7 @@
 import base64
 import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -11,6 +12,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = 8766
 XELATEX_BIN = shutil.which("xelatex") or "/Library/TeX/texbin/xelatex"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_PREAMBLE = os.path.join(BASE_DIR, "preamble.tex")
 
 
 class LatexServerHandler(SimpleHTTPRequestHandler):
@@ -39,7 +42,7 @@ class LatexServerHandler(SimpleHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": "Empty LaTeX input"})
             return
 
-        if "\\documentclass" not in latex:
+        if "\\documentclass" not in latex and "\\begin{document}" not in latex:
             latex = (
                 "\\documentclass[11pt,a4paper]{article}\n"
                 "\\usepackage{amsmath,amssymb,geometry}\n"
@@ -50,6 +53,10 @@ class LatexServerHandler(SimpleHTTPRequestHandler):
             )
 
         with tempfile.TemporaryDirectory() as tmpdir:
+            if os.path.exists(DEFAULT_PREAMBLE):
+                shutil.copy2(DEFAULT_PREAMBLE, os.path.join(tmpdir, "preamble.tex"))
+                latex = re.sub(r"\\input\{[^}]*preamble\.tex\}", r"\\input{preamble.tex}", latex)
+
             tex_path = os.path.join(tmpdir, "main.tex")
             pdf_path = os.path.join(tmpdir, "main.pdf")
             with open(tex_path, "w", encoding="utf-8") as f:

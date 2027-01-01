@@ -1,0 +1,364 @@
+% !TEX program = xelatex
+\documentclass[10.5pt,a4paper]{article}
+
+\usepackage[a4paper,top=2.0cm,bottom=1.9cm,left=1.8cm,right=1.8cm,headheight=18pt,headsep=12pt,footskip=24pt]{geometry}
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,calc,positioning}
+\usepackage{array,tabularx,booktabs,colortbl,multicol}
+\usepackage{fancyhdr}
+\usepackage{parskip}
+\usepackage{setspace}
+\usepackage{etoolbox}
+\usepackage[colorlinks=true,linkcolor=qteal,urlcolor=navy,citecolor=navy,bookmarks=true,bookmarksnumbered=true,pdfencoding=auto]{hyperref}
+\usepackage{bookmark}
+
+% ---------- Fonts ----------
+% Default XeLaTeX font is Latin Modern Roman (matches the serif reference image cleanly).
+% Traditional Chinese fonts on macOS (loaded directly by file path)
+\newfontfamily\cjkfont[Path=/System/Library/Fonts/Supplemental/,FontIndex=1,Scale=0.92,AutoFakeBold=1.8]{Songti.ttc}
+\newfontfamily\cjksans[Path=/System/Library/Fonts/,FontIndex=0,Scale=0.88,AutoFakeBold=1.5]{Hiragino Sans GB.ttc}
+\newcommand{\zh}[1]{{\cjkfont #1}}
+\newcommand{\zhs}[1]{{\cjksans #1}}
+
+% ---------- Reference-Image Palette ----------
+\definecolor{navy}{HTML}{162642}       % Deep navy for section titles (1.1 ...)
+\definecolor{qteal}{HTML}{0E7C7B}      % Teal for [0001] ID tags
+\definecolor{rulegray}{HTML}{E2E6EC}   % Very faint horizontal divider between questions
+\definecolor{subgray}{HTML}{5A6577}    % Muted slate for source subtitles / refs
+\definecolor{solbg}{HTML}{F7FAFA}      % Ultra-light tint for subtle concept boxes
+\definecolor{solaccent}{HTML}{0E7C7B}  % Teal accent bar
+\definecolor{secondary}{HTML}{1D5B8A}  % TikZ number line blue
+\definecolor{staramber}{HTML}{D97706}  % Warm amber for difficulty stars
+\definecolor{stargray}{HTML}{CBD5E1}   % Muted gray for empty stars
+
+% ---------- Spacing & Typography ----------
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0pt}
+\setstretch{1.22}
+\raggedbottom
+
+% ---------- Running Headers & Footers (minimalist, print-friendly) ----------
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{subgray}\zh{不等式題庫彙編}\enspace\textbar\enspace Inequalities Question Bank}
+\fancyhead[R]{\small\color{navy}\leftmark}
+\fancyfoot[L]{\footnotesize\color{subgray}\texttt{math\_note\_builder / core / inequality}}
+\fancyfoot[R]{\small\color{navy}\textbf{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.3pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \footrulewidth\hfill}}
+
+% ---------- Zero-padded 4-digit Sequential Question ID ----------
+\newcounter{qid}
+\newcommand{\padfour}[1]{%
+  \ifnum#1<10 000\else
+  \ifnum#1<100 00\else
+  \ifnum#1<1000 0\fi\fi\fi
+  #1%
+}
+\renewcommand{\theqid}{\padfour{\arabic{qid}}}
+
+% ---------- Clean Section / Subsection Headings (matching reference "1.1 Linear Equations...") ----------
+\newcounter{topiccnt}
+\newcounter{subtopiccnt}[topiccnt]
+
+\newcommand{\topichead}[3]{% #1 display title, #2 source description, #3 pdf bookmark string
+  \clearpage
+  \refstepcounter{topiccnt}%
+  \setcounter{subtopiccnt}{0}%
+  \markboth{#1}{#1}%
+  \phantomsection
+  \addcontentsline{toc}{section}{\protect\numberline{\thetopiccnt}\texorpdfstring{#1}{#3}}%
+  \vspace*{2pt}%
+  {\Large\bfseries\color{navy}\thetopiccnt\hspace{0.9em}#1}\par
+  \vspace{2pt}%
+  {\footnotesize\color{subgray}#2}\par
+  \vspace{4pt}{\color{navy}\hrule height 0.9pt}\vspace{10pt}%
+}
+
+\newcommand{\subhead}[2]{% #1 source heading, #2 right meta
+  \refstepcounter{subtopiccnt}%
+  \phantomsection
+  \addcontentsline{toc}{subsection}{\protect\numberline{\thetopiccnt.\thesubtopiccnt}#1}%
+  \vspace{12pt}%
+  \noindent{\large\bfseries\color{navy}\thetopiccnt.\thesubtopiccnt\hspace{0.75em}#1}\hfill{\footnotesize\color{subgray}#2}\par
+  \vspace{6pt}\nopagebreak
+}
+
+\newcommand{\minihead}[1]{% lightweight label (e.g. Set 1, Instant Practice 1)
+  \vspace{8pt}\noindent{\normalsize\bfseries\color{navy}#1}\par\vspace{4pt}\nopagebreak
+}
+
+% ---------- Solution Section Headings ----------
+\newcounter{soltopiccnt}
+\newcounter{solsubcnt}[soltopiccnt]
+
+\newcommand{\soltopichead}[3]{%
+  \clearpage
+  \refstepcounter{soltopiccnt}%
+  \setcounter{solsubcnt}{0}%
+  \markboth{Solutions: #1}{Solutions: #1}%
+  \phantomsection
+  \addcontentsline{toc}{section}{\protect\numberline{S\thesoltopiccnt}\texorpdfstring{Solutions --- #1}{Solutions - #3}}%
+  \vspace*{2pt}%
+  {\Large\bfseries\color{navy}S\thesoltopiccnt\hspace{0.9em}Solutions --- #1}\par
+  \vspace{2pt}%
+  {\footnotesize\color{subgray}#2}\par
+  \vspace{4pt}{\color{qteal}\hrule height 0.9pt}\vspace{10pt}%
+}
+
+\newcommand{\solsubhead}[2]{%
+  \refstepcounter{solsubcnt}%
+  \vspace{10pt}%
+  \noindent{\large\bfseries\color{navy}S\thesoltopiccnt.\thesolsubcnt\hspace{0.75em}#1}\hfill{\footnotesize\color{subgray}#2}\par
+  \vspace{6pt}\nopagebreak
+}
+
+% ---------- Ruled Writing Lines for Student Steps ----------
+\newcommand{\writelines}[1]{% #1 = number of lines
+  \par\vspace{4pt}%
+  \foreach \i in {1,...,#1}{%
+    \vspace{0.58cm}\noindent{\color{black}\hrule height 0.45pt}\par%
+  }%
+  \vspace{2pt}%
+}
+
+% ---------- Core Question Block (EXACT Reference Image Style!) ----------
+% \qblock{idkey}{optional meta right of [0001]}{body}{marks text (e.g. 2 marks or empty)}
+% Note: leaves 0.35pt faint horizontal rule under each question!
+\newcommand{\qblock}[4]{%
+  \refstepcounter{qid}\label{qid:#1}%
+  \par\vspace{5.5pt}%
+  \noindent\begin{minipage}{\textwidth}%
+    \hypertarget{q:#1}{}%
+    \hyperlink{s:#1}{{\normalsize\bfseries\color{qteal}[\theqid]}}%
+    \ifstrempty{#2}{}{\hspace{6pt}{\scriptsize\color{subgray}#2}}\par
+    \vspace{2pt}%
+    \hspace*{0.7em}%
+    \begin{minipage}[t]{\dimexpr\textwidth-0.7em\relax}%
+      #3%
+      \ifstrempty{#4}{}{\hfill{\normalfont\normalsize #4}}%
+    \end{minipage}%
+  \end{minipage}%
+  \par\vspace{6.5pt}{\color{rulegray}\hrule height 0.45pt}\par
+}
+
+% Variant without solution link (for worksheet-only items in F3 Inequality.pdf)
+\newcommand{\qblocknosol}[4]{%
+  \refstepcounter{qid}\label{qid:#1}%
+  \par\vspace{5.5pt}%
+  \noindent\begin{minipage}{\textwidth}%
+    {\normalsize\bfseries\color{qteal}[\theqid]}%
+    \ifstrempty{#2}{}{\hspace{6pt}{\scriptsize\color{subgray}#2}}\par
+    \vspace{2pt}%
+    \hspace*{0.7em}%
+    \begin{minipage}[t]{\dimexpr\textwidth-0.7em\relax}%
+      #3%
+      \ifstrempty{#4}{}{\hfill{\normalfont\normalsize #4}}%
+    \end{minipage}%
+  \end{minipage}%
+  \par\vspace{6.5pt}{\color{rulegray}\hrule height 0.35pt}\par
+}
+
+% ---------- Core Solution Block (mirrors [0001] ID automatically!) ----------
+\newcommand{\sblock}[3]{% #1 idkey, #2 optional label (e.g. Q4 or MC answer box), #3 solution body
+  \par\vspace{4.5pt}%
+  \noindent\begin{minipage}{\textwidth}%
+    \hypertarget{s:#1}{}%
+    \hyperlink{q:#1}{{\small\bfseries\color{qteal}[\ref*{qid:#1}]}}%
+    \ifstrempty{#2}{}{\hspace{6pt}#2}%
+    \hspace{6pt}%
+    {\small #3}%
+  \end{minipage}%
+  \par\vspace{4.5pt}{\color{rulegray}\hrule height 0.3pt}\par
+}
+
+% ---------- Clean Inline Helpers ----------
+\newcommand{\qmarks}[1]{\hfill{\normalfont\normalsize (#1)}}
+\newcommand{\reftag}[1]{{\scriptsize\color{subgray}\textsf{[#1]}}}
+\newcommand{\origq}[1]{\textbf{#1}\enspace}
+\newcommand{\partlabel}[1]{\textbf{(#1)}\enspace}
+% Aligned subparts (a), (b), (c) with proper hanging indent
+\newenvironment{subparts}{%
+  \begin{list}{}{%
+    \setlength{\leftmargin}{2.1em}%
+    \setlength{\labelwidth}{1.7em}%
+    \setlength{\labelsep}{0.4em}%
+    \setlength{\itemsep}{2pt}%
+    \setlength{\parsep}{0pt}%
+    \setlength{\topsep}{2pt}%
+    \setlength{\partopsep}{0pt}%
+  }%
+}{%
+  \end{list}%
+}
+\newcommand{\mcans}[1]{{\small\bfseries\color{qteal}\fcolorbox{qteal!55}{solbg}{#1}}}
+\newcommand{\solmark}[1]{\hspace{4pt}{\footnotesize\color{subgray}[#1]}}
+% 5-star difficulty badge: \stars{1} .. \stars{5}
+\newcommand{\stars}[1]{%
+  \hspace{4pt}{\scriptsize%
+  \ifnum#1>0 {\color{staramber}$\bigstar$}\else{\color{stargray}$\bigstar$}\fi%
+  \ifnum#1>1 {\color{staramber}$\bigstar$}\else{\color{stargray}$\bigstar$}\fi%
+  \ifnum#1>2 {\color{staramber}$\bigstar$}\else{\color{stargray}$\bigstar$}\fi%
+  \ifnum#1>3 {\color{staramber}$\bigstar$}\else{\color{stargray}$\bigstar$}\fi%
+  \ifnum#1>4 {\color{staramber}$\bigstar$}\else{\color{stargray}$\bigstar$}\fi}%
+}
+
+% Clean MC options
+\newcommand{\mcrow}[4]{%
+  \par\vspace{3pt}
+  \noindent\begin{tabular}{@{}p{0.24\linewidth}p{0.24\linewidth}p{0.24\linewidth}p{0.24\linewidth}@{}}
+    \textbf{A.}\enspace #1 & \textbf{B.}\enspace #2 & \textbf{C.}\enspace #3 & \textbf{D.}\enspace #4
+  \end{tabular}%
+}
+\newcommand{\mcgrid}[4]{%
+  \par\vspace{3pt}
+  \noindent\begin{tabular}{@{}p{0.48\linewidth}p{0.48\linewidth}@{}}
+    \textbf{A.}\enspace #1 & \textbf{B.}\enspace #2 \\[2.5pt]
+    \textbf{C.}\enspace #3 & \textbf{D.}\enspace #4
+  \end{tabular}%
+}
+\newcommand{\romanlist}[3]{%
+  \par\vspace{2.5pt}
+  \noindent\begin{tabular}{@{}r@{\hspace{8pt}}l@{}}
+    \textbf{I.} & #1 \\[2.5pt]
+    \textbf{II.} & #2 \\[2.5pt]
+    \textbf{III.} & #3
+  \end{tabular}%
+}
+
+% Subtle Concept Note Box (matching minimalist style: thin teal left bar, faint tint)
+\newcommand{\conceptbox}[2]{%
+  \par\vspace{6pt}%
+  \noindent\begin{tikzpicture}
+    \node[
+      fill=solbg,
+      inner xsep=12pt,
+      inner ysep=7pt,
+      text width=\dimexpr\textwidth-24pt\relax,
+      align=left
+    ] (cbox) {%
+      {\small\bfseries\color{navy}#1}\\[2pt]
+      {\small #2}
+    };
+    \fill[qteal] (cbox.south west) rectangle ([xshift=2.5pt]cbox.north west);
+  \end{tikzpicture}%
+  \par\vspace{6pt}
+}
+
+% HKDSE Marking Scheme Table
+\newenvironment{markscheme}{%
+  \par\vspace{2pt}\small
+  \renewcommand{\arraystretch}{1.28}%
+  \begin{tabular}{@{}p{0.62\textwidth}|>{\centering\arraybackslash}p{0.11\textwidth}|p{0.21\textwidth}@{}}%
+}{%
+  \end{tabular}\par\vspace{2pt}%
+}
+
+% ---------- TikZ Number Line Helpers ----------
+\tikzset{
+  nlaxis/.style={<->, >=Stealth, line width=0.65pt, color=navy},
+  nlray/.style={->, >=Stealth, line width=0.95pt, color=qteal},
+  nlseg/.style={line width=0.95pt, color=qteal},
+  nlopen/.style={circle, draw=qteal, fill=white, line width=0.8pt, inner sep=1.6pt},
+  nlclosed/.style={circle, draw=qteal, fill=qteal, inner sep=1.7pt},
+  nlvert/.style={line width=0.65pt, color=qteal},
+  nllabel/.style={font=\scriptsize, text=black, below=2pt}
+}
+
+\newcommand{\nlblankthree}[3]{%
+  \begin{tikzpicture}[baseline=-2pt]
+    \draw[nlaxis] (0,0) -- (3.3,0);
+    \draw (0.7,0.06) -- (0.7,-0.06) node[nllabel]{$#1$};
+    \draw (1.65,0.06) -- (1.65,-0.06) node[nllabel]{$#2$};
+    \draw (2.6,0.06) -- (2.6,-0.06) node[nllabel]{$#3$};
+    \node[right=1pt,font=\scriptsize\itshape] at (3.3,0) {$x$};
+  \end{tikzpicture}%
+}
+
+\newcommand{\nlrayone}[4]{%
+  \begin{tikzpicture}[baseline=-2pt]
+    \draw[nlaxis] (0,0) -- (3.0,0);
+    \node[right=1pt,font=\scriptsize\itshape] at (3.0,0) {$x$};
+    \def\px{1.5}%
+    \ifstrequal{#4}{left}{\draw (0.9,0.06) -- (0.9,-0.06) node[nllabel]{$0$};\def\px{1.9}}{}%
+    \ifstrequal{#4}{right}{\draw (2.1,0.06) -- (2.1,-0.06) node[nllabel]{$0$};\def\px{1.1}}{}%
+    \draw (\px,0.06) -- (\px,-0.06) node[nllabel]{$#3$};
+    \draw[nlvert] (\px,0) -- (\px,0.42);
+    \ifstrequal{#2}{right}{%
+      \draw[nlray] (\px,0.42) -- (2.85,0.42);
+    }{%
+      \draw[nlray] (\px,0.42) -- (0.15,0.42);
+    }%
+    \node[#1] at (\px,0.42) {};
+  \end{tikzpicture}%
+}
+
+\newcommand{\nlleft}[2]{%
+  \begin{tikzpicture}[baseline=2pt]
+    \draw[nlaxis] (0,0) -- (2.8,0);
+    \draw (1.55,0.06) -- (1.55,-0.06) node[nllabel]{$#2$};
+    \draw[nlvert] (1.55,0) -- (1.55,0.42);
+    \draw[nlray] (1.55,0.42) -- (0.2,0.42);
+    \node[#1] at (1.55,0.42) {};
+  \end{tikzpicture}%
+}
+\newcommand{\nlright}[2]{%
+  \begin{tikzpicture}[baseline=2pt]
+    \draw[nlaxis] (0,0) -- (2.8,0);
+    \draw (1.25,0.06) -- (1.25,-0.06) node[nllabel]{$#2$};
+    \draw[nlvert] (1.25,0) -- (1.25,0.42);
+    \draw[nlray] (1.25,0.42) -- (2.6,0.42);
+    \node[#1] at (1.25,0.42) {};
+  \end{tikzpicture}%
+}
+
+\newcommand{\nlinterval}[4]{%
+  \begin{tikzpicture}[baseline=2pt]
+    \draw[nlaxis] (0,0) -- (3.0,0);
+    \draw (0.8,0.06) -- (0.8,-0.06) node[nllabel]{$#2$};
+    \draw (2.2,0.06) -- (2.2,-0.06) node[nllabel]{$#4$};
+    \draw[nlvert] (0.8,0) -- (0.8,0.42);
+    \draw[nlvert] (2.2,0) -- (2.2,0.42);
+    \draw[nlseg] (0.8,0.42) -- (2.2,0.42);
+    \node[#1] at (0.8,0.42) {};
+    \node[#3] at (2.2,0.42) {};
+  \end{tikzpicture}%
+}
+
+\newcommand{\nlout}[4]{%
+  \begin{tikzpicture}[baseline=2pt]
+    \draw[nlaxis] (0,0) -- (3.2,0);
+    \draw (1.0,0.06) -- (1.0,-0.06) node[nllabel]{$#2$};
+    \draw (2.2,0.06) -- (2.2,-0.06) node[nllabel]{$#4$};
+    \draw[nlvert] (1.0,0) -- (1.0,0.42);
+    \draw[nlvert] (2.2,0) -- (2.2,0.42);
+    \draw[nlray] (1.0,0.42) -- (0.15,0.42);
+    \draw[nlray] (2.2,0.42) -- (3.05,0.42);
+    \node[#1] at (1.0,0.42) {};
+    \node[#3] at (2.2,0.42) {};
+  \end{tikzpicture}%
+}
+
+\newcommand{\nlall}{%
+  \begin{tikzpicture}[baseline=2pt]
+    \draw[nlaxis] (0,0) -- (2.8,0);
+    \draw (1.4,0.06) -- (1.4,-0.06) node[nllabel]{$0$};
+    \node[font=\scriptsize,color=qteal,above=1pt] at (1.4,0) {all real $x$};
+  \end{tikzpicture}%
+}
+
+\newcommand{\nlexcept}[1]{%
+  \begin{tikzpicture}[baseline=2pt]
+    \draw[nlaxis] (0,0) -- (2.8,0);
+    \draw (1.4,0.06) -- (1.4,-0.06) node[nllabel]{$#1$};
+    \draw[nlvert] (1.4,0) -- (1.4,0.42);
+    \draw[nlray] (1.4,0.42) -- (0.15,0.42);
+    \draw[nlray] (1.4,0.42) -- (2.65,0.42);
+    \node[nlopen] at (1.4,0.42) {};
+  \end{tikzpicture}%
+}
