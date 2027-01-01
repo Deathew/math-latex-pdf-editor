@@ -922,6 +922,8 @@ Batch Compiler & 不支援 & 310 \\\\
       // ==========================================
       // 6. Inline LaTeX & KaTeX Renderer
       // ==========================================
+      let qblockCounter = 0;
+
       function readBalancedGroup(str, startIdx) {
         if (str[startIdx] !== '{') return null;
         let depth = 0;
@@ -952,7 +954,9 @@ Batch Compiler & 不支援 & 310 \\\\
             cur = grp.nextIdx;
           }
           if (args.length === 4) {
-            const header = `@@QHEADER_${args[0]}_${args[1]}@@`;
+            qblockCounter += 1;
+            const seqId = String(qblockCounter).padStart(4, '0');
+            const header = `@@QHEADER_${seqId}_${args[1]}@@`;
             out = out.slice(0, idx) + header + args[2] + out.slice(cur);
           } else {
             break;
@@ -1027,6 +1031,7 @@ Batch Compiler & 不支援 & 310 \\\\
       // ==========================================
       function renderPdfPreview(source) {
         try {
+          qblockCounter = 0;
           const doc = parseLatexDocument(source);
           pdfPagesContainer.innerHTML = '';
 
