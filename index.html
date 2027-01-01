@@ -1275,9 +1275,10 @@ Batch Compiler & 不支援 & 310 \\\\
         target.classList.add('tex-hover');
 
         const kind = target.dataset.texKind || '元素';
-        const start = target.dataset.lineStart || '?';
-        const end = target.dataset.lineEnd || '?';
+        const start = Number(target.dataset.lineStart || 1);
+        const end = Number(target.dataset.lineEnd || start);
 
+        highlightSourceLines(start, end, false);
         hoverRangeLabel.textContent = `反向溯源：${kind}（第 ${start}–${end} 行）`;
       });
 
